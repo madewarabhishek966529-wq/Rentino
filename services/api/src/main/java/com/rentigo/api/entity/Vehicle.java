@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -54,10 +55,10 @@ public class Vehicle {
     private String pickupAddress;
 
     @Column(name = "latitude", precision = 9, scale = 6)
-    private Double latitude;
+    private BigDecimal latitude;
 
     @Column(name = "longitude", precision = 9, scale = 6)
-    private Double longitude;
+    private BigDecimal longitude;
 
     @Column(name = "price_per_day_paise", nullable = false)
     private Long pricePerDayPaise;

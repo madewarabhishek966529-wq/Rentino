@@ -3,6 +3,7 @@ package com.rentigo.api.dto;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
+import java.util.UUID;
 
 public class AvailabilityCheckRequest {
 

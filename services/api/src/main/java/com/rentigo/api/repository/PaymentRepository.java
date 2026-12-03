@@ -12,4 +12,5 @@ import java.util.UUID;
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     List<Payment> findByBookingId(UUID bookingId);
     Optional<Payment> findByProviderPaymentId(String providerPaymentId);
+    Optional<Payment> findByProviderOrderId(String providerOrderId);
 }

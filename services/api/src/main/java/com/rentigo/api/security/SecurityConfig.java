@@ -1,12 +1,13 @@
 package com.rentigo.api.security;
 
 import com.rentigo.api.entity.UserRole.Role;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -18,6 +19,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -25,11 +27,12 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
-    private final CustomUserDetailsService userDetailsService;
 
-    public SecurityConfig(JwtAuthFilter jwtAuthFilter, CustomUserDetailsService userDetailsService) {
+    @Value("${app.cors.allowed-origins:http://localhost:5173}")
+    private String allowedOrigins;
+
+    public SecurityConfig(JwtAuthFilter jwtAuthFilter) {
         this.jwtAuthFilter = jwtAuthFilter;
-        this.userDetailsService = userDetailsService;
     }
 
     @Bean
@@ -39,19 +42,17 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                // Public endpoints
+                .requestMatchers("/api/v1/health", "/actuator/health", "/actuator/info").permitAll()
+                .requestMatchers("/api/v1/docs/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/api/v1/auth/**").permitAll()
-                .requestMatchers("/api/v1/vehicles/**").permitAll()
-                .requestMatchers("/api/v1/availability/**").permitAll()
-                .requestMatchers("/actuator/**").permitAll()
-                // Owner endpoints
+                .requestMatchers(HttpMethod.GET, "/api/v1/vehicles/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/availability/check").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhooks/razorpay").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/owner/profile").authenticated()
                 .requestMatchers("/api/v1/owner/**").hasAnyRole(Role.OWNER.name(), Role.ADMIN.name())
-                // Admin endpoints
                 .requestMatchers("/api/v1/admin/**").hasRole(Role.ADMIN.name())
-                // Customer endpoints
-                .requestMatchers("/api/v1/bookings/**").hasAnyRole(Role.CUSTOMER.name(), Role.OWNER.name(), Role.ADMIN.name())
-                .requestMatchers("/api/v1/quotes/**").hasAnyRole(Role.CUSTOMER.name(), Role.OWNER.name(), Role.ADMIN.name())
-                .requestMatchers("/api/v1/payments/**").hasAnyRole(Role.CUSTOMER.name(), Role.OWNER.name(), Role.ADMIN.name())
+                .requestMatchers(HttpMethod.POST, "/api/v1/payments/*/refund").hasRole(Role.ADMIN.name())
+                .requestMatchers("/api/v1/bookings/**", "/api/v1/quotes/**", "/api/v1/payments/**").authenticated()
                 .requestMatchers("/api/v1/users/me").authenticated()
                 .anyRequest().authenticated()
             )
@@ -78,7 +79,10 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of("*"));
+        configuration.setAllowedOriginPatterns(Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);

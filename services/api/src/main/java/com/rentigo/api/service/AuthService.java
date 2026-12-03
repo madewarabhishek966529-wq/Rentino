@@ -1,22 +1,26 @@
 package com.rentigo.api.service;
 
+import com.rentigo.api.common.ApiException;
 import com.rentigo.api.dto.AuthRequest;
 import com.rentigo.api.dto.AuthResponse;
 import com.rentigo.api.dto.RegisterRequest;
 import com.rentigo.api.entity.User;
+import com.rentigo.api.entity.UserRole;
 import com.rentigo.api.entity.UserRole.Role;
 import com.rentigo.api.repository.UserRepository;
 import com.rentigo.api.repository.UserRoleRepository;
 import com.rentigo.api.security.JwtService;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Set;
 
 @Service
 public class AuthService {
@@ -41,13 +45,14 @@ public class AuthService {
 
     @Transactional
     public void register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        if (userRepository.existsByEmail(normalizedEmail)) {
             throw new IllegalArgumentException("Email already registered");
         }
 
         User user = new User();
-        user.setFullName(request.getFullName());
-        user.setEmail(request.getEmail());
+        user.setFullName(request.getFullName().trim());
+        user.setEmail(normalizedEmail);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setStatus(User.UserStatus.ACTIVE);
         user = userRepository.save(user);
@@ -59,28 +64,47 @@ public class AuthService {
         userRoleRepository.save(customerRole);
     }
 
+    @Transactional(readOnly = true)
     public AuthResponse login(AuthRequest request) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
         authenticationManager.authenticate(
-            new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
+            new UsernamePasswordAuthenticationToken(normalizedEmail, request.getPassword())
         );
 
-        UserDetails userDetails = org.springframework.security.core.userdetails.User.builder()
-                .username(request.getEmail())
-                .password("")
-                .authorities(java.util.Collections.emptyList())
-                .build();
+        User user = userRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "User not found"));
 
+        return issueTokensForUser(user);
+    }
+
+    @Transactional(readOnly = true)
+    public AuthResponse refresh(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank() || !jwtService.isRefreshToken(refreshToken)) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_TOKEN", "Invalid refresh token");
+        }
+        String username = jwtService.extractUsername(refreshToken);
+        User user = userRepository.findByEmail(username)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "User not found"));
+
+        if (user.getStatus() != User.UserStatus.ACTIVE) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "USER_SUSPENDED", "Account is not active");
+        }
+
+        UserDetails userDetails = buildUserDetails(user, userRoleRepository.findRolesByUserId(user.getId()));
+        if (!jwtService.isTokenValid(refreshToken, userDetails)) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_TOKEN", "Refresh token expired");
+        }
+
+        return issueTokensForUser(user);
+    }
+
+    private AuthResponse issueTokensForUser(User user) {
+        Set<Role> roleSet = userRoleRepository.findRolesByUserId(user.getId());
+        UserDetails userDetails = buildUserDetails(user, roleSet);
         String accessToken = jwtService.generateToken(userDetails);
         String refreshToken = jwtService.generateRefreshToken(userDetails);
 
-        // Fetch user info for response
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        List<String> roles = userRoleRepository.findRolesByUserId(user.getId()).stream()
-                .map(ur -> ur.getRole().name())
-                .collect(Collectors.toList());
-
+        List<String> roles = roleSet.stream().map(Enum::name).sorted().toList();
         return new AuthResponse(
             accessToken,
             refreshToken,
@@ -93,37 +117,14 @@ public class AuthService {
         );
     }
 
-    public AuthResponse refresh(String refreshToken) {
-        String username = jwtService.extractUsername(refreshToken);
-        UserDetails userDetails = org.springframework.security.core.userdetails.User.builder()
-                .username(username)
+    private UserDetails buildUserDetails(User user, Set<Role> roles) {
+        List<SimpleGrantedAuthority> authorities = roles.stream()
+                .map(r -> new SimpleGrantedAuthority("ROLE_" + r.name()))
+                .toList();
+        return org.springframework.security.core.userdetails.User.builder()
+                .username(user.getEmail())
                 .password("")
-                .authorities(java.util.Collections.emptyList())
+                .authorities(authorities)
                 .build();
-
-        if (!jwtService.isTokenValid(refreshToken, userDetails)) {
-            throw new RuntimeException("Invalid refresh token");
-        }
-
-        String newAccessToken = jwtService.generateToken(userDetails);
-        String newRefreshToken = jwtService.generateRefreshToken(userDetails);
-
-        User user = userRepository.findByEmail(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        List<String> roles = userRoleRepository.findRolesByUserId(user.getId()).stream()
-                .map(ur -> ur.getRole().name())
-                .collect(Collectors.toList());
-
-        return new AuthResponse(
-            newAccessToken,
-            newRefreshToken,
-            new AuthResponse.UserInfo(
-                user.getId().toString(),
-                user.getFullName(),
-                user.getEmail(),
-                roles
-            )
-        );
     }
 }

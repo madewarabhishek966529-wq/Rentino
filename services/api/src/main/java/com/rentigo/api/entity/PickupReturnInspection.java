@@ -37,7 +37,10 @@ public class PickupReturnInspection {
     private String notes;
 
     @Column(name = "photo_storage_keys", columnDefinition = "jsonb default '[]'::jsonb")
-    private String photoStorageKeys;
+    private String photoStorageKeys = "[]";
+
+    @Column(name = "completed_by", nullable = false)
+    private UUID completedBy;
 
     @Column(nullable = false)
     private Instant completedAt = Instant.now();

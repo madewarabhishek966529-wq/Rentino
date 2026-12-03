@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -22,7 +23,7 @@ public class UserRole {
     private User user;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "role", insertable = false, updatable = false, nullable = false)
     private Role role;
 
     public enum Role {
@@ -32,10 +33,11 @@ public class UserRole {
     @Getter
     @Setter
     @Embeddable
-    public static class UserRoleId {
+    public static class UserRoleId implements Serializable {
         @Column(name = "user_id")
         private UUID userId;
 
+        @Enumerated(EnumType.STRING)
         @Column(name = "role")
         private Role role;
 
@@ -49,8 +51,7 @@ public class UserRole {
         @Override
         public boolean equals(Object o) {
             if (this == o) return true;
-            if (!(o instanceof UserRoleId)) return false;
-            UserRoleId that = (UserRoleId) o;
+            if (!(o instanceof UserRoleId that)) return false;
             return Objects.equals(userId, that.userId) && role == that.role;
         }
 

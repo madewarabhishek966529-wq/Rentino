@@ -1,6 +1,8 @@
 package com.rentigo.api.repository;
 
 import com.rentigo.api.entity.Booking;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,7 +21,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
         WHERE b.vehicle.id = :vehicleId
         AND b.reservedEndsAt > :startsAt
         AND b.reservedStartsAt < :endsAt
-        AND b.status NOT IN ('CANCELLED', 'EXPIRED')
+        AND b.status NOT IN ('CANCELLED', 'EXPIRED', 'PAYMENT_FAILED', 'REFUNDED')
         """)
     List<Booking> findConflictingBookings(
         @Param("vehicleId") UUID vehicleId,
@@ -28,4 +30,10 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     );
 
     Optional<Booking> findByCustomerIdAndIdempotencyKey(UUID customerId, String idempotencyKey);
+
+    Page<Booking> findByCustomerIdOrderByCreatedAtDesc(UUID customerId, Pageable pageable);
+
+    Page<Booking> findByVehicleOwnerIdOrderByCreatedAtDesc(UUID ownerId, Pageable pageable);
+
+    long countByStatus(String status);
 }

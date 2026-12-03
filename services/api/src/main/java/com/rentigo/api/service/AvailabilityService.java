@@ -1,18 +1,19 @@
 package com.rentigo.api.service;
 
+import com.rentigo.api.common.ApiException;
 import com.rentigo.api.dto.AvailabilityCheckRequest;
 import com.rentigo.api.dto.AvailabilityCheckResponse;
 import com.rentigo.api.entity.Booking;
 import com.rentigo.api.entity.VehicleBlackout;
 import com.rentigo.api.repository.BookingRepository;
 import com.rentigo.api.repository.VehicleBlackoutRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 public class AvailabilityService {
@@ -32,6 +33,10 @@ public class AvailabilityService {
         Instant startsAt = request.getStartAt();
         Instant endsAt = request.getEndAt();
 
+        if (!endsAt.isAfter(startsAt)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DATE_RANGE", "endAt must be after startAt");
+        }
+
         List<Booking> conflictingBookings = bookingRepository.findConflictingBookings(
             vehicleId, startsAt, endsAt
         );
@@ -40,20 +45,20 @@ public class AvailabilityService {
             vehicleId, startsAt, endsAt
         );
 
-        List<AvailabilityCheckResponse.ConflictSlot> conflicts = conflictingBookings.stream()
-            .map(b -> new AvailabilityCheckResponse.ConflictSlot(
-                b.getReservedStartsAt(), b.getReservedEndsAt(), "Booking: " + b.getStatus()
-            ))
-            .collect(Collectors.toList());
+        List<AvailabilityCheckResponse.ConflictSlot> conflicts = new java.util.ArrayList<>(
+                conflictingBookings.stream()
+                        .map(b -> new AvailabilityCheckResponse.ConflictSlot(
+                                b.getReservedStartsAt(), b.getReservedEndsAt(), "Booking: " + b.getStatus()
+                        ))
+                        .toList()
+        );
 
         conflicts.addAll(conflictingBlackouts.stream()
             .map(b -> new AvailabilityCheckResponse.ConflictSlot(
-                b.getStartsAt(), b.getEndsAt(), "Blackout: " + b.getReason()
+                b.getStartsAt(), b.getEndsAt(), "Blackout: " + (b.getReason() != null ? b.getReason() : "Unavailable")
             ))
-            .collect(Collectors.toList()));
+            .toList());
 
-        boolean available = conflicts.isEmpty();
-
-        return new AvailabilityCheckResponse(available, conflicts);
+        return new AvailabilityCheckResponse(conflicts.isEmpty(), conflicts);
     }
 }

@@ -1,103 +1,140 @@
 package com.rentigo.api;
 
+import com.rentigo.api.common.ApiException;
 import com.rentigo.api.dto.AuthRequest;
 import com.rentigo.api.dto.RegisterRequest;
 import com.rentigo.api.entity.User;
+import com.rentigo.api.entity.UserRole;
 import com.rentigo.api.entity.UserRole.Role;
 import com.rentigo.api.repository.UserRepository;
 import com.rentigo.api.repository.UserRoleRepository;
 import com.rentigo.api.security.JwtService;
 import com.rentigo.api.service.AuthService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
-@SpringBootTest
-@Transactional
+@ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
-    @Autowired
-    private AuthService authService;
-
-    @Autowired
+    @Mock
     private UserRepository userRepository;
-
-    @Autowired
+    @Mock
     private UserRoleRepository userRoleRepository;
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-
-    @Autowired
-    private JwtService jwtService;
-
-    @Autowired
+    @Mock
     private AuthenticationManager authenticationManager;
 
-    @Test
-    void testRegisterAndLogin() {
-        RegisterRequest registerRequest = new RegisterRequest();
-        registerRequest.setFullName("Test User");
-        registerRequest.setEmail("test@example.com");
-        registerRequest.setPassword("password123");
+    private PasswordEncoder passwordEncoder;
+    private JwtService jwtService;
+    private AuthService authService;
 
-        // Register should succeed
-        assertDoesNotThrow(() -> authService.register(registerRequest));
-
-        // Duplicate email should fail
-        assertThrows(IllegalArgumentException.class, () -> authService.register(registerRequest));
-
-        // User should exist
-        assertTrue(userRepository.existsByEmail("test@example.com"));
-
-        // User should have CUSTOMER role
-        var user = userRepository.findByEmail("test@example.com").orElseThrow();
-        var roles = userRoleRepository.findRolesByUserId(user.getId());
-        assertTrue(roles.stream().anyMatch(r -> r.getRole() == Role.CUSTOMER));
-
-        // Password should be encoded
-        assertNotEquals("password123", user.getPasswordHash());
-        assertTrue(passwordEncoder.matches("password123", user.getPasswordHash()));
-
-        // Login should succeed
-        AuthRequest loginRequest = new AuthRequest();
-        loginRequest.setEmail("test@example.com");
-        loginRequest.setPassword("password123");
-        var response = authService.login(loginRequest);
-        assertNotNull(response.getAccessToken());
-        assertNotNull(response.getRefreshToken());
-        assertNotNull(response.getUser());
-        assertEquals("test@example.com", response.getUser().getEmail());
-
-        // Wrong password should fail
-        AuthRequest wrongLogin = new AuthRequest();
-        wrongLogin.setEmail("test@example.com");
-        wrongLogin.setPassword("wrongpassword");
-        assertThrows(Exception.class, () -> authService.login(wrongLogin));
+    @BeforeEach
+    void setUp() {
+        passwordEncoder = new BCryptPasswordEncoder();
+        jwtService = new JwtService();
+        ReflectionTestUtils.setField(jwtService, "secretKey", "change-me-to-a-long-random-secret-at-least-32-chars");
+        ReflectionTestUtils.setField(jwtService, "accessTokenTtlMinutes", 15L);
+        ReflectionTestUtils.setField(jwtService, "refreshTokenTtlDays", 7L);
+        authService = new AuthService(userRepository, userRoleRepository, passwordEncoder, jwtService, authenticationManager);
     }
 
     @Test
-    void testJwtTokenGeneration() {
+    void testRegisterNormalizesEmailAndHashesPassword() {
+        RegisterRequest req = new RegisterRequest();
+        req.setFullName("Priya Sharma");
+        req.setEmail("Priya@Example.com");
+        req.setPassword("secret1234");
+
+        when(userRepository.existsByEmail("priya@example.com")).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(UUID.randomUUID());
+            return u;
+        });
+
+        authService.register(req);
+
+        verify(userRepository).save(argThat(u ->
+                u.getEmail().equals("priya@example.com") &&
+                passwordEncoder.matches("secret1234", u.getPasswordHash())
+        ));
+        verify(userRoleRepository).save(argThat(ur -> ur.getRole() == Role.CUSTOMER));
+    }
+
+    @Test
+    void testRegisterDuplicateEmailThrows() {
+        RegisterRequest req = new RegisterRequest();
+        req.setFullName("Dup");
+        req.setEmail("dup@example.com");
+        req.setPassword("secret1234");
+        when(userRepository.existsByEmail("dup@example.com")).thenReturn(true);
+
+        assertThrows(IllegalArgumentException.class, () -> authService.register(req));
+    }
+
+    @Test
+    void testLoginAndRefreshRejectsAccessToken() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setFullName("Customer");
+        user.setEmail("customer@rentigo.com");
+        user.setStatus(User.UserStatus.ACTIVE);
+
+        when(authenticationManager.authenticate(any())).thenReturn(
+                new UsernamePasswordAuthenticationToken("customer@rentigo.com", "pw")
+        );
+        when(userRepository.findByEmail("customer@rentigo.com")).thenReturn(Optional.of(user));
+        when(userRoleRepository.findRolesByUserId(userId)).thenReturn(Set.of(Role.CUSTOMER));
+
+        AuthRequest loginReq = new AuthRequest();
+        loginReq.setEmail("customer@rentigo.com");
+        loginReq.setPassword("customer123");
+
+        var auth = authService.login(loginReq);
+        assertNotNull(auth.getAccessToken());
+        assertNotNull(auth.getRefreshToken());
+        assertFalse(jwtService.isRefreshToken(auth.getAccessToken()));
+        assertTrue(jwtService.isRefreshToken(auth.getRefreshToken()));
+        assertEquals(List.of("CUSTOMER"), auth.getUser().getRoles());
+
+        // Access token must not be accepted on refresh endpoint
+        assertThrows(ApiException.class, () -> authService.refresh(auth.getAccessToken()));
+
+        // Valid refresh token succeeds
+        var refreshed = authService.refresh(auth.getRefreshToken());
+        assertNotNull(refreshed.getAccessToken());
+    }
+
+    @Test
+    void testJwtTokenGenerationWithRawUtf8Secret() {
         var userDetails = org.springframework.security.core.userdetails.User.builder()
                 .username("test@example.com")
                 .password("password")
-                .authorities(java.util.Collections.singletonList(
-                    new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_CUSTOMER")
-                ))
+                .authorities(List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
                 .build();
 
         String accessToken = jwtService.generateToken(userDetails);
         String refreshToken = jwtService.generateRefreshToken(userDetails);
 
-        assertNotNull(accessToken);
-        assertNotNull(refreshToken);
-        assertFalse(accessToken.equals(refreshToken));
-
+        assertNotEquals(accessToken, refreshToken);
         assertTrue(jwtService.isTokenValid(accessToken, userDetails));
         assertTrue(jwtService.isTokenValid(refreshToken, userDetails));
         assertEquals("test@example.com", jwtService.extractUsername(accessToken));
