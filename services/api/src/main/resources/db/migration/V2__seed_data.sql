@@ -8,7 +8,7 @@ VALUES (
   'System Administrator',
   'admin@rentigo.com',
   '+919999999999',
-  '$2a$10$9IX8eZ7i6Lz0Y8M5z6N3Xe5J4K7Q2W1E4R5T6Y7U8I9O0P1A2S3D4F5G6H7J8K9L0Z1X2C3V4B5N6M',
+  '$2a$10$iXw2wlISmUKTCLg7CAF.0Oy8xhYCr/A9Rt81sFdhDknumi9pFFvzG',
   'ACTIVE',
   now(),
   now()
@@ -24,7 +24,7 @@ VALUES (
   'Rajesh Kumar',
   'owner@rentigo.com',
   '+919888888888',
-  '$2a$10$9IX8eZ7i6Lz0Y8M5z6N3Xe5J4K7Q2W1E4R5T6Y7U8I9O0P1A2S3D4F5G6H7J8K9L0Z1X2C3V4B5N6M',
+  '$2a$10$FWU.tYlZEtIiJKAHNSxVHuR/my4ply0JIIuFjUwc/Y2/fj3V3DwrO',
   'ACTIVE',
   now(),
   now()
@@ -49,7 +49,7 @@ VALUES (
   'Priya Sharma',
   'customer@rentigo.com',
   '+919777777777',
-  '$2a$10$9IX8eZ7i6Lz0Y8M5z6N3Xe5J4K7Q2W1E4R5T6Y7U8I9O0P1A2S3D4F5G6H7J8K9L0Z1X2C3V4B5N6M',
+  '$2a$10$N5ETf2Oq0HvHx5Rn0kKzg.i80LgMVImVUP9jjOcQ187SoBA0EEwDq',
   'ACTIVE',
   now(),
   now()
