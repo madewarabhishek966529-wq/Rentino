@@ -3,9 +3,13 @@ package com.rentigo.api;
 import com.rentigo.api.common.ApiException;
 import com.rentigo.api.dto.AuthRequest;
 import com.rentigo.api.dto.RegisterRequest;
+import com.rentigo.api.entity.FailedLoginAttempt;
+import com.rentigo.api.entity.TokenBlocklist;
 import com.rentigo.api.entity.User;
 import com.rentigo.api.entity.UserRole;
 import com.rentigo.api.entity.UserRole.Role;
+import com.rentigo.api.repository.FailedLoginAttemptRepository;
+import com.rentigo.api.repository.TokenBlocklistRepository;
 import com.rentigo.api.repository.UserRepository;
 import com.rentigo.api.repository.UserRoleRepository;
 import com.rentigo.api.security.JwtService;
@@ -39,6 +43,10 @@ class AuthServiceTest {
     @Mock
     private UserRoleRepository userRoleRepository;
     @Mock
+    private FailedLoginAttemptRepository failedLoginAttemptRepository;
+    @Mock
+    private TokenBlocklistRepository tokenBlocklistRepository;
+    @Mock
     private AuthenticationManager authenticationManager;
 
     private PasswordEncoder passwordEncoder;
@@ -52,7 +60,11 @@ class AuthServiceTest {
         ReflectionTestUtils.setField(jwtService, "secretKey", "change-me-to-a-long-random-secret-at-least-32-chars");
         ReflectionTestUtils.setField(jwtService, "accessTokenTtlMinutes", 15L);
         ReflectionTestUtils.setField(jwtService, "refreshTokenTtlDays", 7L);
-        authService = new AuthService(userRepository, userRoleRepository, passwordEncoder, jwtService, authenticationManager);
+        authService = new AuthService(
+            userRepository, userRoleRepository,
+            failedLoginAttemptRepository, tokenBlocklistRepository,
+            passwordEncoder, jwtService, authenticationManager
+        );
     }
 
     @Test
@@ -60,7 +72,7 @@ class AuthServiceTest {
         RegisterRequest req = new RegisterRequest();
         req.setFullName("Priya Sharma");
         req.setEmail("Priya@Example.com");
-        req.setPassword("secret1234");
+        req.setPassword("SecureP@ss1234");
 
         when(userRepository.existsByEmail("priya@example.com")).thenReturn(false);
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
@@ -73,7 +85,7 @@ class AuthServiceTest {
 
         verify(userRepository).save(argThat(u ->
                 u.getEmail().equals("priya@example.com") &&
-                passwordEncoder.matches("secret1234", u.getPasswordHash())
+                passwordEncoder.matches("SecureP@ss1234", u.getPasswordHash())
         ));
         verify(userRoleRepository).save(argThat(ur -> ur.getRole() == Role.CUSTOMER));
     }
@@ -83,10 +95,22 @@ class AuthServiceTest {
         RegisterRequest req = new RegisterRequest();
         req.setFullName("Dup");
         req.setEmail("dup@example.com");
-        req.setPassword("secret1234");
+        req.setPassword("SecureP@ss1234");
         when(userRepository.existsByEmail("dup@example.com")).thenReturn(true);
 
         assertThrows(IllegalArgumentException.class, () -> authService.register(req));
+    }
+
+    @Test
+    void testRegisterWeakPasswordThrows() {
+        RegisterRequest req = new RegisterRequest();
+        req.setFullName("Weak");
+        req.setEmail("weak@example.com");
+        req.setPassword("weak");
+        when(userRepository.existsByEmail("weak@example.com")).thenReturn(false);
+
+        assertThrows(IllegalArgumentException.class, () -> authService.register(req));
+        verify(userRepository, never()).save(any());
     }
 
     @Test
@@ -108,7 +132,7 @@ class AuthServiceTest {
         loginReq.setEmail("customer@rentigo.com");
         loginReq.setPassword("customer123");
 
-        var auth = authService.login(loginReq);
+        var auth = authService.login(loginReq, "127.0.0.1");
         assertNotNull(auth.getAccessToken());
         assertNotNull(auth.getRefreshToken());
         assertFalse(jwtService.isRefreshToken(auth.getAccessToken()));

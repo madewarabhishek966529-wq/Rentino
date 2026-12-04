@@ -113,6 +113,12 @@ public class AdminController {
                                                            @AuthenticationPrincipal UserDetails userDetails) {
         User admin = userRepository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "Admin not found"));
+
+        // Prevent admin from suspending themselves
+        if (admin.getId().equals(userId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "CANNOT_SUSPEND_SELF", "Cannot suspend your own account");
+        }
+
         User target = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
         target.setStatus(User.UserStatus.SUSPENDED);

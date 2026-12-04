@@ -1,5 +1,7 @@
 package com.rentigo.api.security;
 
+import com.rentigo.api.repository.TokenBlocklistRepository;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -20,10 +22,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
+    private final TokenBlocklistRepository tokenBlocklistRepository;
 
-    public JwtAuthFilter(JwtService jwtService, CustomUserDetailsService userDetailsService) {
+    public JwtAuthFilter(
+            JwtService jwtService,
+            CustomUserDetailsService userDetailsService,
+            TokenBlocklistRepository tokenBlocklistRepository) {
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
+        this.tokenBlocklistRepository = tokenBlocklistRepository;
     }
 
     @Override
@@ -45,6 +52,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 filterChain.doFilter(request, response);
                 return;
             }
+
+            // Reject blocklisted tokens (logged out / revoked)
+            String jti = jwtService.extractJti(jwt);
+            if (jti != null && tokenBlocklistRepository.findByJti(jti).isPresent()) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+
             final String userEmail = jwtService.extractUsername(jwt);
             if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(userEmail);

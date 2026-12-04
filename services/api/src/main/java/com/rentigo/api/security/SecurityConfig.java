@@ -1,6 +1,7 @@
 package com.rentigo.api.security;
 
 import com.rentigo.api.entity.UserRole.Role;
+import com.rentigo.api.repository.TokenBlocklistRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,6 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -27,12 +29,22 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
+    private final SecurityHeadersFilter securityHeadersFilter;
+    private final RateLimitingFilter rateLimitingFilter;
+    private final TokenBlocklistRepository tokenBlocklistRepository;
 
     @Value("${app.cors.allowed-origins:http://localhost:5173}")
     private String allowedOrigins;
 
-    public SecurityConfig(JwtAuthFilter jwtAuthFilter) {
+    public SecurityConfig(
+            JwtAuthFilter jwtAuthFilter,
+            SecurityHeadersFilter securityHeadersFilter,
+            RateLimitingFilter rateLimitingFilter,
+            TokenBlocklistRepository tokenBlocklistRepository) {
         this.jwtAuthFilter = jwtAuthFilter;
+        this.securityHeadersFilter = securityHeadersFilter;
+        this.rateLimitingFilter = rateLimitingFilter;
+        this.tokenBlocklistRepository = tokenBlocklistRepository;
     }
 
     @Bean
@@ -56,7 +68,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/users/me").authenticated()
                 .anyRequest().authenticated()
             )
-            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(rateLimitingFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(securityHeadersFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
@@ -84,8 +98,9 @@ public class SecurityConfig {
                 .filter(s -> !s.isEmpty())
                 .toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin"));
         configuration.setAllowCredentials(true);
+        configuration.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;

@@ -73,6 +73,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = () => {
+    const token = localStorage.getItem('rentigo_token');
+    // Best-effort server-side token revocation (fire-and-forget)
+    if (token) {
+      fetch(`${API_BASE}/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => { /* ignore network errors */ });
+    }
     localStorage.removeItem('rentigo_token');
     localStorage.removeItem('rentigo_refresh_token');
     setUser(null);

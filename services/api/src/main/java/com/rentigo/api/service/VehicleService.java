@@ -26,6 +26,23 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
+
+/**
+ * HTML tag stripper to prevent stored XSS in vehicle listing fields
+ * that are rendered in the frontend without escaping.
+ */
+final class HtmlSanitizer {
+    private static final Pattern TAG_PATTERN = Pattern.compile("<[^>]*>");
+    private static final Pattern SCRIPT_PATTERN = Pattern.compile("<script[^>]*>.*?</script>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+
+    static String strip(String value) {
+        if (value == null) return null;
+        String cleaned = SCRIPT_PATTERN.matcher(value).replaceAll("");
+        cleaned = TAG_PATTERN.matcher(cleaned).replaceAll("");
+        return cleaned.trim();
+    }
+}
 
 @Service
 public class VehicleService {
@@ -62,15 +79,15 @@ public class VehicleService {
 
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(owner);
-        vehicle.setMake(request.getMake().trim());
-        vehicle.setModel(request.getModel().trim());
-        vehicle.setVariant(request.getVariant());
-        vehicle.setVehicleType(request.getVehicleType().trim());
-        vehicle.setTransmission(request.getTransmission().trim());
-        vehicle.setFuelType(request.getFuelType().trim());
+        vehicle.setMake(HtmlSanitizer.strip(request.getMake()));
+        vehicle.setModel(HtmlSanitizer.strip(request.getModel()));
+        vehicle.setVariant(HtmlSanitizer.strip(request.getVariant()));
+        vehicle.setVehicleType(HtmlSanitizer.strip(request.getVehicleType()));
+        vehicle.setTransmission(HtmlSanitizer.strip(request.getTransmission()));
+        vehicle.setFuelType(HtmlSanitizer.strip(request.getFuelType()));
         vehicle.setSeats(request.getSeats());
-        vehicle.setCity(request.getCity().trim());
-        vehicle.setPickupAddress(request.getPickupAddress().trim());
+        vehicle.setCity(HtmlSanitizer.strip(request.getCity()));
+        vehicle.setPickupAddress(HtmlSanitizer.strip(request.getPickupAddress()));
         vehicle.setLatitude(request.getLatitude() != null ? BigDecimal.valueOf(request.getLatitude()) : null);
         vehicle.setLongitude(request.getLongitude() != null ? BigDecimal.valueOf(request.getLongitude()) : null);
         vehicle.setPricePerDayPaise(request.getPricePerDayPaise());
@@ -138,15 +155,15 @@ public class VehicleService {
         if (!vehicle.getOwner().getId().equals(owner.getId())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Not authorized to update this vehicle");
         }
-        if (request.getMake() != null) vehicle.setMake(request.getMake().trim());
-        if (request.getModel() != null) vehicle.setModel(request.getModel().trim());
-        if (request.getVariant() != null) vehicle.setVariant(request.getVariant());
-        if (request.getVehicleType() != null) vehicle.setVehicleType(request.getVehicleType().trim());
-        if (request.getTransmission() != null) vehicle.setTransmission(request.getTransmission().trim());
-        if (request.getFuelType() != null) vehicle.setFuelType(request.getFuelType().trim());
+        if (request.getMake() != null) vehicle.setMake(HtmlSanitizer.strip(request.getMake()));
+        if (request.getModel() != null) vehicle.setModel(HtmlSanitizer.strip(request.getModel()));
+        if (request.getVariant() != null) vehicle.setVariant(HtmlSanitizer.strip(request.getVariant()));
+        if (request.getVehicleType() != null) vehicle.setVehicleType(HtmlSanitizer.strip(request.getVehicleType()));
+        if (request.getTransmission() != null) vehicle.setTransmission(HtmlSanitizer.strip(request.getTransmission()));
+        if (request.getFuelType() != null) vehicle.setFuelType(HtmlSanitizer.strip(request.getFuelType()));
         if (request.getSeats() != null) vehicle.setSeats(request.getSeats());
-        if (request.getCity() != null) vehicle.setCity(request.getCity().trim());
-        if (request.getPickupAddress() != null) vehicle.setPickupAddress(request.getPickupAddress().trim());
+        if (request.getCity() != null) vehicle.setCity(HtmlSanitizer.strip(request.getCity()));
+        if (request.getPickupAddress() != null) vehicle.setPickupAddress(HtmlSanitizer.strip(request.getPickupAddress()));
         if (request.getLatitude() != null) vehicle.setLatitude(BigDecimal.valueOf(request.getLatitude()));
         if (request.getLongitude() != null) vehicle.setLongitude(BigDecimal.valueOf(request.getLongitude()));
         if (request.getPricePerDayPaise() != null) vehicle.setPricePerDayPaise(request.getPricePerDayPaise());

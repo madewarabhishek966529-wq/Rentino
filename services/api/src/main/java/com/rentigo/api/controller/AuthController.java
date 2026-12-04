@@ -27,8 +27,12 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody AuthRequest request) {
-        AuthResponse response = authService.login(request);
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody AuthRequest request,
+                                              @RequestHeader(value = "X-Forwarded-For", required = false) String xff,
+                                              @RequestHeader(value = "X-Real-IP", required = false) String xri) {
+        String ip = xff != null ? xff.split(",")[0].trim()
+            : (xri != null ? xri.trim() : "unknown");
+        AuthResponse response = authService.login(request, ip);
         return ResponseEntity.ok(response);
     }
 
@@ -40,8 +44,12 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout() {
-        // Stateless JWT: client discards tokens
+    public ResponseEntity<Void> logout(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        String accessToken = null;
+        if (authorization != null && authorization.startsWith("Bearer ")) {
+            accessToken = authorization.substring(7);
+        }
+        authService.logout(accessToken);
         return ResponseEntity.ok().build();
     }
 }

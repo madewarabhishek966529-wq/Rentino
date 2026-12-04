@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Date;
+import java.util.UUID;
 import java.util.function.Function;
 
 @Service
@@ -30,32 +31,29 @@ public class JwtService {
     private long refreshTokenTtlDays;
 
     private SecretKey getSignInKey() {
-        byte[] keyBytes = null;
+        byte[] keyBytes;
         try {
             byte[] decoded = Decoders.BASE64.decode(secretKey);
             if (decoded.length >= 32) {
-                keyBytes = decoded;
+                return Keys.hmacShaKeyFor(decoded);
             }
         } catch (DecodingException | IllegalArgumentException ignored) {
-            // Fall back to raw UTF-8 secret handling
+            // Not valid base64, use raw bytes
         }
-        if (keyBytes == null) {
-            byte[] raw = secretKey.getBytes(StandardCharsets.UTF_8);
-            if (raw.length >= 32) {
-                keyBytes = raw;
-            } else {
-                try {
-                    keyBytes = MessageDigest.getInstance("SHA-256").digest(raw);
-                } catch (NoSuchAlgorithmException e) {
-                    throw new IllegalStateException("SHA-256 unavailable", e);
-                }
-            }
+        byte[] raw = secretKey.getBytes(StandardCharsets.UTF_8);
+        if (raw.length < 32) {
+            throw new IllegalStateException(
+                "JWT_SECRET must be at least 32 characters when not Base64-encoded. Current length: " + raw.length);
         }
-        return Keys.hmacShaKeyFor(keyBytes);
+        return Keys.hmacShaKeyFor(raw);
     }
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
+    }
+
+    public String extractJti(String token) {
+        return extractClaim(token, claims -> claims.getId());
     }
 
     public String extractTokenType(String token) {
@@ -83,6 +81,7 @@ public class JwtService {
         long now = System.currentTimeMillis();
         return Jwts.builder()
                 .subject(userDetails.getUsername())
+                .id(UUID.randomUUID().toString())
                 .issuedAt(new Date(now))
                 .expiration(new Date(now + expirationMs))
                 .claim("tokenType", tokenType)
@@ -102,7 +101,7 @@ public class JwtService {
         return extractExpiration(token).before(new Date());
     }
 
-    private Date extractExpiration(String token) {
+    public Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
     }
 
