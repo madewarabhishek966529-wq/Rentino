@@ -7,11 +7,13 @@ import com.rentigo.api.dto.QuoteResponse;
 import com.rentigo.api.entity.Booking;
 import com.rentigo.api.entity.BookingPriceItem;
 import com.rentigo.api.entity.Quote;
+import com.rentigo.api.entity.User;
 import com.rentigo.api.entity.UserRole.Role;
 import com.rentigo.api.entity.Vehicle;
 import com.rentigo.api.repository.BookingPriceItemRepository;
 import com.rentigo.api.repository.BookingRepository;
 import com.rentigo.api.repository.QuoteRepository;
+import com.rentigo.api.repository.UserRepository;
 import com.rentigo.api.repository.UserRoleRepository;
 import com.rentigo.api.repository.VehicleBlackoutRepository;
 import com.rentigo.api.repository.VehicleRepository;
@@ -46,6 +48,7 @@ public class BookingService {
     private final QuoteRepository quoteRepository;
     private final VehicleRepository vehicleRepository;
     private final VehicleBlackoutRepository blackoutRepository;
+    private final UserRepository userRepository;
     private final UserRoleRepository userRoleRepository;
     private final BookingPriceItemRepository priceItemRepository;
     private final AuditService auditService;
@@ -62,6 +65,7 @@ public class BookingService {
         this.quoteRepository = quoteRepository;
         this.vehicleRepository = vehicleRepository;
         this.blackoutRepository = blackoutRepository;
+        this.userRepository = userRepository;
         this.userRoleRepository = userRoleRepository;
         this.priceItemRepository = priceItemRepository;
         this.auditService = auditService;
@@ -100,7 +104,7 @@ public class BookingService {
         }
 
         Booking booking = new Booking();
-        booking.setCustomer(null); // Will be set when we have user lookup
+        booking.setCustomer(customer);
         booking.setVehicle(vehicle);
         booking.setStartsAt(quote.getStartsAt());
         booking.setEndsAt(quote.getEndsAt());
