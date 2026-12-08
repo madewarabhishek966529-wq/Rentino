@@ -1,0 +1,3 @@
+@echo off
+set MAVEN_REPO=C:\Users\madew\.m2
+java -cp "..\services\api\target\classes;%MAVEN_REPO%\org\springframework\boot\spring-boot-starter\3.2.5\spring-boot-starter-3.2.5.jar;%MAVEN_REPO%\org\springframework\boot\spring-boot\3.2.5\spring-boot-3.2.5.jar;%MAVEN_REPO%\org\springframework\boot\spring-boot-autoconfigure\3.2.5\spring-boot-autoconfigure-3.2.5.jar" -Dspring.datasource.url=jdbc:postgresql://localhost:5432/rentigo -Dspring.datasource.username=rentigo -Dspring.datasource.password=rentigo_dev_password -Dspring.jpa.hibernate.ddl-auto=validate -Dspring.flyway.enabled=true -Dserver.port=8080 com.rentigo.api.RentigoApplication

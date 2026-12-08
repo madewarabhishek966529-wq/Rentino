@@ -62,8 +62,29 @@ public class GlobalExceptionHandler {
                 .body(new ApiErrorResponse("FORBIDDEN", "Access denied", Map.of(), UUID.randomUUID().toString()));
     }
 
+    @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class})
+    public ResponseEntity<ApiErrorResponse> handleBadInput(Exception ex) {
+        return ResponseEntity.badRequest()
+                .body(new ApiErrorResponse("BAD_REQUEST", "Malformed or invalid request", Map.of(), UUID.randomUUID().toString()));
+    }
+
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleNotFound(Exception ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiErrorResponse("NOT_FOUND", "Resource not found", Map.of(), UUID.randomUUID().toString()));
+    }
+
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiErrorResponse> handleMethodNotAllowed(Exception ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(new ApiErrorResponse("METHOD_NOT_ALLOWED", "Method not allowed", Map.of(), UUID.randomUUID().toString()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleGeneric(Exception ex) {
+        org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class).error("Unhandled exception", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(new ApiErrorResponse("INTERNAL_ERROR", "An unexpected error occurred", Map.of(), UUID.randomUUID().toString()));
     }

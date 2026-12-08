@@ -92,7 +92,7 @@ public class AuthService {
         userRoleRepository.save(customerRole);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(noRollbackFor = ApiException.class)
     public AuthResponse login(AuthRequest request, String ipAddress) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
 
@@ -124,15 +124,18 @@ public class AuthService {
         return issueTokensForUser(user);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(noRollbackFor = ApiException.class)
     public AuthResponse refresh(String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank() || !jwtService.isRefreshToken(refreshToken)) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_TOKEN", "Invalid refresh token");
         }
 
-        // Blocklist the old refresh token (rotation)
+        // Reject already-revoked refresh tokens before rotating
         String oldJti = jwtService.extractJti(refreshToken);
         if (oldJti != null) {
+            if (tokenBlocklistRepository.findByJti(oldJti).isPresent()) {
+                throw new ApiException(HttpStatus.UNAUTHORIZED, "TOKEN_REVOKED", "Refresh token has already been used or revoked");
+            }
             blocklistToken(oldJti, jwtService.extractExpiration(refreshToken));
         }
 

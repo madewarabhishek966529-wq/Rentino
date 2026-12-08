@@ -30,14 +30,14 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
     @Query("""
         SELECT v FROM Vehicle v
         WHERE v.listingStatus = :status
-        AND (:city IS NULL OR LOWER(v.city) = LOWER(:city))
-        AND (:vehicleType IS NULL OR LOWER(v.vehicleType) = LOWER(:vehicleType))
-        AND (:seats IS NULL OR v.seats >= :seats)
-        AND (:transmission IS NULL OR LOWER(v.transmission) = LOWER(:transmission))
-        AND (:fuelType IS NULL OR LOWER(v.fuelType) = LOWER(:fuelType))
-        AND (:minPrice IS NULL OR v.pricePerDayPaise >= :minPrice)
-        AND (:maxPrice IS NULL OR v.pricePerDayPaise <= :maxPrice)
-        AND (:startAt IS NULL OR :endAt IS NULL OR (
+        AND (:city = '' OR LOWER(v.city) = LOWER(:city))
+        AND (:vehicleType = '' OR LOWER(v.vehicleType) = LOWER(:vehicleType))
+        AND (:seats <= 0 OR v.seats >= :seats)
+        AND (:transmission = '' OR LOWER(v.transmission) = LOWER(:transmission))
+        AND (:fuelType = '' OR LOWER(v.fuelType) = LOWER(:fuelType))
+        AND (:minPrice <= 0 OR v.pricePerDayPaise >= :minPrice)
+        AND (:maxPrice <= 0 OR v.pricePerDayPaise <= :maxPrice)
+        AND (:filterDates = false OR (
             NOT EXISTS (
                 SELECT b.id FROM Booking b
                 WHERE b.vehicle.id = v.id
@@ -57,11 +57,12 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
         @Param("status") ListingStatus status,
         @Param("city") String city,
         @Param("vehicleType") String vehicleType,
-        @Param("seats") Integer seats,
+        @Param("seats") int seats,
         @Param("transmission") String transmission,
         @Param("fuelType") String fuelType,
-        @Param("minPrice") Long minPrice,
-        @Param("maxPrice") Long maxPrice,
+        @Param("minPrice") long minPrice,
+        @Param("maxPrice") long maxPrice,
+        @Param("filterDates") boolean filterDates,
         @Param("startAt") Instant startAt,
         @Param("endAt") Instant endAt,
         Pageable pageable

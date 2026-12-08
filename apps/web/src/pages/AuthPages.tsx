@@ -151,8 +151,9 @@ export function RegisterPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="input-field"
-            placeholder="At least 8 characters"
+            placeholder="Min 8 chars: upper, lower, digit, special"
           />
+          <p className="text-xs text-muted mt-1">Must include uppercase, lowercase, a number, and a special character.</p>
         </div>
         <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
           {submitting ? 'Creating account...' : 'Create account'}

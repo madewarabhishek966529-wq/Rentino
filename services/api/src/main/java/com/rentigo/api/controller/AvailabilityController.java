@@ -3,6 +3,7 @@ package com.rentigo.api.controller;
 import com.rentigo.api.dto.AvailabilityCheckRequest;
 import com.rentigo.api.dto.AvailabilityCheckResponse;
 import com.rentigo.api.service.AvailabilityService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,7 +19,7 @@ public class AvailabilityController {
 
     @PostMapping("/check")
     public ResponseEntity<AvailabilityCheckResponse> checkAvailability(
-            @RequestBody AvailabilityCheckRequest request) {
+            @Valid @RequestBody AvailabilityCheckRequest request) {
         AvailabilityCheckResponse response = availabilityService.checkAvailability(request);
         return ResponseEntity.ok(response);
     }

@@ -6,9 +6,12 @@ spring:
     username: ${DATABASE_USERNAME:rentigo}
     password: ${DATABASE_PASSWORD:rentigo_dev_password}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      data-source-properties:
+        stringtype: unspecified
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: none
     show-sql: false
     properties:
       hibernate:

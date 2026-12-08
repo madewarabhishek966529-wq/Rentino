@@ -1,0 +1,10 @@
+{
+  "name": "rentigo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node start.mjs",
+    "dev": "node start.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

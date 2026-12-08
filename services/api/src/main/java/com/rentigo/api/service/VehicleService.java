@@ -132,17 +132,19 @@ public class VehicleService {
         if (startAt != null && !endAt.isAfter(startAt)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DATE_RANGE", "endAt must be after startAt");
         }
+        boolean filterDates = startAt != null;
         return vehicleRepository.search(
                 ListingStatus.ACTIVE,
-                blankToNull(city),
-                blankToNull(vehicleType),
-                seats,
-                blankToNull(transmission),
-                blankToNull(fuelType),
-                minPrice,
-                maxPrice,
-                startAt,
-                endAt,
+                blankToEmpty(city),
+                blankToEmpty(vehicleType),
+                seats != null ? seats : 0,
+                blankToEmpty(transmission),
+                blankToEmpty(fuelType),
+                minPrice != null ? minPrice : 0L,
+                maxPrice != null ? maxPrice : 0L,
+                filterDates,
+                filterDates ? startAt : Instant.EPOCH,
+                filterDates ? endAt : Instant.EPOCH,
                 pageable
         ).map(this::toDto);
     }
@@ -265,6 +267,10 @@ public class VehicleService {
     private User getUserByEmail(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
+    }
+
+    private String blankToEmpty(String value) {
+        return (value == null || value.isBlank()) ? "" : value.trim();
     }
 
     private String blankToNull(String value) {

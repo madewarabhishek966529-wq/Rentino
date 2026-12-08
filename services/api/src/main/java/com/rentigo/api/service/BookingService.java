@@ -41,8 +41,7 @@ public class BookingService {
             "CONFIRMED", Set.of("ACTIVE", "CANCELLED", "NO_SHOW", "REFUND_PENDING"),
             "ACTIVE", Set.of("COMPLETED", "DISPUTED"),
             "COMPLETED", Set.of("DISPUTED", "REFUND_PENDING"),
-            "REFUND_PENDING", Set.of("REFUNDED")
-    );
+            "REFUND_PENDING", Set.of("REFUNDED"));
 
     private final BookingRepository bookingRepository;
     private final QuoteRepository quoteRepository;
@@ -54,13 +53,13 @@ public class BookingService {
     private final AuditService auditService;
 
     public BookingService(BookingRepository bookingRepository,
-                          QuoteRepository quoteRepository,
-                          VehicleRepository vehicleRepository,
-                          VehicleBlackoutRepository blackoutRepository,
-                          UserRepository userRepository,
-                          UserRoleRepository userRoleRepository,
-                          BookingPriceItemRepository priceItemRepository,
-                          AuditService auditService) {
+            QuoteRepository quoteRepository,
+            VehicleRepository vehicleRepository,
+            VehicleBlackoutRepository blackoutRepository,
+            UserRepository userRepository,
+            UserRoleRepository userRoleRepository,
+            BookingPriceItemRepository priceItemRepository,
+            AuditService auditService) {
         this.bookingRepository = bookingRepository;
         this.quoteRepository = quoteRepository;
         this.vehicleRepository = vehicleRepository;
@@ -75,7 +74,8 @@ public class BookingService {
     public BookingResponse createBooking(String customerEmail, CreateBookingRequest request) {
         User customer = getUserByEmail(customerEmail);
 
-        var existing = bookingRepository.findByCustomerIdAndIdempotencyKey(customer.getId(), request.getIdempotencyKey());
+        var existing = bookingRepository.findByCustomerIdAndIdempotencyKey(customer.getId(),
+                request.getIdempotencyKey());
         if (existing.isPresent()) {
             return toResponse(existing.get());
         }
@@ -99,8 +99,10 @@ public class BookingService {
         Instant reservedEndsAt = quote.getEndsAt().plusSeconds(BUFFER_SECONDS);
 
         if (!bookingRepository.findConflictingBookings(vehicle.getId(), reservedStartsAt, reservedEndsAt).isEmpty()
-                || !blackoutRepository.findOverlapping(vehicle.getId(), quote.getStartsAt(), quote.getEndsAt()).isEmpty()) {
-            throw new ApiException(HttpStatus.CONFLICT, "AVAILABILITY_CONFLICT", "Vehicle is no longer available for this time window");
+                || !blackoutRepository.findOverlapping(vehicle.getId(), quote.getStartsAt(), quote.getEndsAt())
+                        .isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT, "AVAILABILITY_CONFLICT",
+                    "Vehicle is no longer available for this time window");
         }
 
         Booking booking = new Booking();
@@ -177,8 +179,7 @@ public class BookingService {
                 "bookingId", booking.getId(),
                 "status", booking.getStatus(),
                 "estimatedRefundPaise", estimatedRefundPaise,
-                "currency", booking.getCurrency()
-        );
+                "currency", booking.getCurrency());
     }
 
     @Transactional
@@ -235,15 +236,14 @@ public class BookingService {
 
     private BookingResponse toResponse(Booking booking) {
         return new BookingResponse(
-            booking.getId(),
-            booking.getVehicle().getId(),
-            booking.getStartsAt(),
-            booking.getEndsAt(),
-            booking.getStatus(),
-            booking.getTotalPaise(),
-            booking.getCurrency(),
-            booking.getIdempotencyKey(),
-            booking.getCreatedAt()
-        );
+                booking.getId(),
+                booking.getVehicle().getId(),
+                booking.getStartsAt(),
+                booking.getEndsAt(),
+                booking.getStatus(),
+                booking.getTotalPaise(),
+                booking.getCurrency(),
+                booking.getIdempotencyKey(),
+                booking.getCreatedAt());
     }
 }

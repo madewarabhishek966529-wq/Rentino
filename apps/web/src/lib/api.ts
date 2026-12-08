@@ -26,7 +26,37 @@ export function formatInr(paise: number): string {
   }).format(paise / 100);
 }
 
-export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function tryRefreshToken(): Promise<boolean> {
+  const refreshToken = localStorage.getItem('rentigo_refresh_token');
+  if (!refreshToken) return false;
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken }),
+        });
+        if (!res.ok) return false;
+        const data = await res.json();
+        localStorage.setItem('rentigo_token', data.accessToken);
+        localStorage.setItem('rentigo_refresh_token', data.refreshToken);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        setTimeout(() => {
+          refreshInFlight = null;
+        }, 0);
+      }
+    })();
+  }
+  return refreshInFlight;
+}
+
+export async function apiFetch<T>(path: string, options: RequestInit = {}, retried = false): Promise<T> {
   const token = localStorage.getItem('rentigo_token');
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && options.body && typeof options.body === 'string') {
@@ -37,6 +67,12 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (res.status === 401 && token && !retried && !path.startsWith('/auth/')) {
+    // Access token expired: rotate it once and retry the original request
+    if (await tryRefreshToken()) {
+      return apiFetch<T>(path, options, true);
+    }
+  }
   if (!res.ok) {
     let errBody: Partial<ApiError> = {};
     try {

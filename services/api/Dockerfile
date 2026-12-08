@@ -1,12 +1,9 @@
-FROM eclipse-temurin:21-jdk-jammy as builder
+FROM maven:3.9-eclipse-temurin-21 AS builder
 WORKDIR /app
 COPY pom.xml .
-COPY .mvn .mvn
-COPY mvnw mvnw.cmd ./
-RUN chmod +x mvnw
-RUN ./mvnw dependency:go-offline -q
+RUN mvn -B -q dependency:go-offline
 COPY src ./src
-RUN ./mvnw package -DskipTests -q
+RUN mvn -B -q package -DskipTests
 
 FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
