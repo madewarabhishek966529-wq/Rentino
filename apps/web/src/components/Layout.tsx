@@ -61,7 +61,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           <button
             type="button"
-            className="md:hidden p-2 rounded-lg text-ink hover:bg-warm"
+            className="md:hidden p-2 rounded-lg text-navy hover:bg-cream"
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             onClick={() => setMenuOpen((o) => !o)}
           >
@@ -70,7 +70,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
 
         {menuOpen && (
-          <div className="md:hidden border-t border-[#e5e7eb] bg-surface px-4 py-4 space-y-3">
+          <div className="md:hidden border-t border-muted/50 bg-cream px-4 py-4 space-y-3">
             <Link to="/" onClick={() => setMenuOpen(false)} className="block text-sm font-medium text-ink">Find a car</Link>
             {isAuthenticated && (
               <>
@@ -83,7 +83,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             {isAdmin && (
               <Link to="/admin" onClick={() => setMenuOpen(false)} className="block text-sm font-medium text-ink">Admin</Link>
             )}
-            <div className="pt-2 border-t border-[#e5e7eb] flex gap-2">
+            <div className="pt-2 border-t border-muted/50 flex gap-2">
               {isAuthenticated ? (
                 <button
                   type="button"
@@ -111,7 +111,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      <footer className="border-t border-[#e5e7eb] bg-surface mt-12">
+      <footer className="border-t border-muted/50 mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row justify-between gap-2 text-xs text-muted">
           <span>Rentigo Self-Drive Marketplace — Sandbox &amp; MVP Build</span>
           <span>All prices in INR · Server-verified availability &amp; quotes</span>
