@@ -17,11 +17,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
     }`;
 
   return (
-    <div className="min-h-screen flex flex-col bg-warm text-ink">
-      <header className="sticky top-0 z-30 bg-surface border-b border-[#e5e7eb]">
+    <div className="min-h-screen flex flex-col bg-cream text-navy">
+      <header className="sticky top-0 z-30 border-b border-muted/50 bg-cream">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2 font-semibold text-lg text-navy focus:outline-none focus:ring-2 focus:ring-teal rounded">
-            <Car className="w-6 h-6 text-teal" aria-hidden="true" />
+          <Link to="/" className="flex items-center gap-2 font-semibold text-navy focus:outline-none focus:ring-2 focus-blue rounded">
+            <Car className="w-6 h-6 text-blue" aria-hidden="true" />
             <span>Rentigo</span>
           </Link>
 
