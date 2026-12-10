@@ -7,21 +7,21 @@
     scroll-behavior: smooth;
   }
   body {
-    @apply antialiased text-ink bg-warm;
+    @apply antialiased text-ink bg-cream;
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply bg-[#13B8A6] hover:bg-[#0e9c8c] text-white font-medium py-2 px-4 rounded-lg transition-colors disabled:opacity-50;
+    @apply bg-blue hover:bg-[#2563EB] text-white font-medium py-2 px-4 rounded-lg transition-colors disabled:opacity-50;
   }
   .btn-outline {
-    @apply border border-[#e5e7eb] text-ink hover:bg-[#f9fafb] font-medium py-2 px-4 rounded-lg transition-colors;
+    @apply border border-muted text-ink hover:bg-cream font-medium py-2 px-4 rounded-lg transition-colors;
   }
   .input-field {
-    @apply w-full px-3 py-2 border border-[#e5e7eb] rounded-lg focus:ring-2 focus:ring-[#13B8A6] focus:border-[#13B8A6] outline-none transition-colors;
+    @apply w-full px-3 py-2 border border-muted rounded-lg focus:ring-2 focus:ring-blue focus:border-blue outline-none transition-colors;
   }
   .card {
-    @apply bg-surface border border-[#e5e7eb] rounded-xl overflow-hidden;
+    @apply bg-surface border border-muted rounded-xl overflow-hidden;
   }
 }
